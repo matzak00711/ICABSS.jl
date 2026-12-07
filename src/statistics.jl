@@ -8,20 +8,25 @@ using Statistics: mean, var
 # In this way, we can simply reuse our Array functions for matrices!
 
 """
-    Mean(data::Array)
+    Mean
 
-    Calculates the mean of the data-Array.
+    Calculates the mean of the data entries.
+
+    For Matrices, the first must be the sample.
 """
-μ(data::Vector{T}) where {T<:Real} = mean(data)
+μ(signal::Vector{T}) where {T<:Real} = mean(signal)
 
-μ(data::Matrix{T}) where {T<:Real} = vec(mean(data; dims=2))
+μ(signal::Matrix{T}) where {T<:Real} = 
+    vec(mean(signal; dims=2))
 
 """
     Variance
+
+    Calculates the variance of the given argument
 """
-s(data::Vector{T}) where {T<:Real} = var(data; corrected=false)
-s(data::Matrix{T}) where {T<:Real} = 
-    vec(var(data; dims=2, corrected=false))
+s(signal::Vector{T}) where {T<:Real} = var(signal; corrected=false)
+s(signal::Matrix{T}) where {T<:Real} = 
+    vec(var(signal; dims=2, corrected=false))
 
 
 """
