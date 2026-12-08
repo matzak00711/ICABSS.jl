@@ -1,11 +1,8 @@
-using LinearAlgebra
-using Integrals
-
 # Literatue: https://ee.stanford.edu/~gray/sp.pdf
 
 """
 # We assume that the data comes in as channels x samples (d x N).
-# Each columns i one time sample.
+# Each columns is one time sample.
 """
 
 """
