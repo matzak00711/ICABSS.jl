@@ -1,94 +1,42 @@
 using LinearAlgebra
 using Integrals
-using Statistics: mean, var
-# https://ee.stanford.edu/~gray/sp.pdf
 
-# The assumption is, we use the rows as data samples
-# and the columns as features.
-# In this way, we can simply reuse our Array functions for matrices!
+# Literatue: https://ee.stanford.edu/~gray/sp.pdf
+
+"""
+# We assume that the data comes in as channels x samples (d x N).
+# Each columns i one time sample.
+"""
 
 """
     Mean
 
-    Calculates the mean of the data entries.
-
-    For Matrices, the first must be the sample.
+    Calculates the mean of the data-Array.
 """
-μ(signal::Vector{T}) where {T<:Real} = mean(signal)
-
-μ(signal::Matrix{T}) where {T<:Real} = 
-    vec(mean(signal; dims=2))
+    # Vector variation
+mean(data::Vector{<:Real}) = sum(data) / length(data)
+    # Matrix variation
+mean(data::Matrix{<:Real}) = 
+    sum(data; dims=2) ./ size(data, 2)
+    # Mathematical shortcut
+μ(data::Union{Vector{<:Real}, Matrix{<:Real}}) = mean(data)
 
 """
     Variance
-
-    Calculates the variance of the given argument
 """
-s(signal::Vector{T}) where {T<:Real} = var(signal; corrected=false)
-s(signal::Matrix{T}) where {T<:Real} = 
-    vec(var(signal; dims=2, corrected=false))
-
-
-"""
-Peak
-
-Shows the total dynamic swing.
-"""
-peak(data::Vector{T}) where {T<:Real} = maximum(data) - minimum(data)
-peak(data::Matrix{T}) where {T<:Real} = 
-    vec(maximum(data; dims=2) .- minimum(data; dims=2))
-
+    # Vector variation
+var(data::Vector{<:Real}) = 
+    sum((data .- mean(data)).^2) / length(data)
+    # Matrix variation
+var(data::Matrix{<:Real}) = 
+    sum( (data .- reshape(mean(data), :, 1)).^2; dims=2) ./ size(data, 2)
+    # Mathematial shortcut
+s²(data::Union{Vector{<:Real}, Matrix{<:Real}}) = var(data)
 
 """
-Root Mean Square
-
-The effective magnitude of the signal.
+    Standard Derivation
 """
-RMS(data::Array) = √(len(data) \ sum(data.^2))
+std(data::Union{Vector{<:Real}, Matrix{<:Real}}) = 
+    sqrt.(var(data))
 
-
-"""
-Energy
-"""
-energy(data::Array) = E(data::Array) = sum(data.^2)
-
-
-"""
-Average Power
-"""
-P_avg(data::Array) = P̄(data::Array) = len(data) * E(data)
-
-
-SNR(data::Array, noise::Array) = 10 * log10( P̄(data) / P̄(noise) )
-
-
-"""
-Expectation 𝔼
-
-From source: (4.4)
-
-"""
-function expectation(
-    data::Array{T}, 
-    ρ::Array{T}
-) where T<:Real :: Array{T}
-    len(data) != len(ρ) || throw(DimensionMismatch("data and ρ must have the same dimensions."))
-    return sum(data .* ρ)
-end
-
-# This should be reviewed! (4.6)
-function expectation(data::Array{T}, ρ::Array{Function}) where T<:Real :: Array{T}
-    return 0
-end
-# What if no distribution is given?
-function expectation(
-    data::Array{T},
-    ρ::Nothing; 
-    distribution::String
-) where T<:Real :: Array{T}
-    return nothing
-end
-
-𝔼 = expectation
-
-# Errors -> Absolute and Relative
+σ(data::Union{Vector{<:Real}, Matrix{<:Real}}) = std(data)
