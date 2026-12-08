@@ -37,23 +37,3 @@ std(data::Union{Vector{<:Real}, Matrix{<:Real}}) =
     sqrt.(var(data))
 
 σ(data::Union{Vector{<:Real}, Matrix{<:Real}}) = std(data)
-
-"""
-    Peak
-
-    Shows the total dynamic swing.
-"""
-peak(data::Vector{<:Real}) = maximum(data) - minimum(data)
-peak(data::Matrix{<:Real}) = 
-    vec(maximum(data; dims=2) .- minimum(data; dims=2))
-
-
-"""
-Root Mean Square
-
-The effective magnitude of the signal.
-"""
-RMS(data::Array{<:Real}) = sqrt.(sum(abs2, data.^2) / length(data))
-
-RMS(data::Matrix{<:Real}) = 
-    sqrt.(sum(abs2, data.^2; dims=2) ./ size(data, 2))
