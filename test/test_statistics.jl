@@ -67,6 +67,18 @@ multi_channel = [1 2 3 ; 99 98 97] # 2 channels 3 values each
     end
 end
 
+@testset "peak to peak" begin
+    @testset "shapes" begin
+        @test size(peak_to_peak(basic_signal)) == ()
+        @test size(peak_to_peak(multi_channel)) == (2,1)
+    end
+    @testset "values" begin
+        @test peak_to_peak(basic_signal) == 91
+        @test peak_to_peak(multi_channel) == [2; 2;;]
+    end
+end
+
+
 @testset "energy" begin
     @testset "shapes" begin
         @test size(energy(basic_signal)) == ()
