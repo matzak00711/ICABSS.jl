@@ -1,4 +1,4 @@
-using ICABSS: μ, s², σ, peak_amplitude, peak_to_peak, rms, energy, E, avg_power, P̅, snr, snr_db
+using ICABSS: μ, s², s, peak_amplitude, peak_to_peak, rms, energy, E, avg_power, P̂, snr, snr_db
 using Statistics: mean, var, std
 using Random
 
@@ -31,20 +31,25 @@ end
     end
     @testset "values" begin
         @test s²([10,20]) ≈ var([10,20])
+        @test s²([10,20], corrected = false) ≈ var([10,20], corrected=false)
         @test s²(list) ≈ var(list)
         @test s²(array) ≈ var(array, dims=2)
+        @test s²(array, corrected=false) ≈ var(array, dims=2, corrected=false)
+        
     end
 end
 
 @testset "std" begin
     @testset "shapes" begin
-        @test size(σ(array))==(5,1)
-        @test size(σ(list)) == ()
+        @test size(s(array))==(5,1)
+        @test size(s(list)) == ()
     end
     @testset "values" begin
-        @test σ([10,20]) ≈ std([10,20])
-        @test σ(list) ≈ std(list)
-        @test σ(array) ≈ std(array, dims=2)
+        @test s([10,20]) ≈ std([10,20])
+        @test s([10,20], corrected = false) ≈ 5
+        @test s(list) ≈ std(list)
+        @test s(array) ≈ std(array, dims=2)
+        @test s(array, corrected=false) ≈ std(array, dims=2, corrected=false)
     end
 end
 
@@ -81,14 +86,14 @@ end
     @testset "shapes" begin
         @test size(avg_power(basic_signal)) == ()
         @test size(avg_power(multi_channel)) == (2,1)
-        @test size(P̅(basic_signal)) == ()
-        @test size(P̅(multi_channel)) == (2,1)
+        @test size(P̂(basic_signal)) == ()
+        @test size(P̂(multi_channel)) == (2,1)
     end
     @testset "values" begin
         @test avg_power(basic_signal) ≈ 2650
         @test avg_power(multi_channel) ≈ [14 / 3; 28814 / 3;;]
-        @test P̅(basic_signal) ≈ 2650
-        @test P̅(multi_channel) ≈ [14 / 3; 28814 / 3;;]
+        @test P̂(basic_signal) ≈ 2650
+        @test P̂(multi_channel) ≈ [14 / 3; 28814 / 3;;]
     end
 end
 
