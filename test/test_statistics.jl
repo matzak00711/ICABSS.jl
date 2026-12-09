@@ -10,7 +10,8 @@ using Random
 
 array = randn(5,100)
 list = rand(100)
-
+single_val= [1]
+single_column = [1; 1;;]
 @testset "mean" begin
     @testset "shapes" begin
         @test size(μ(array))==(5,1)
@@ -35,7 +36,12 @@ end
         @test s²(list) ≈ var(list)
         @test s²(array) ≈ var(array, dims=2)
         @test s²(array, corrected=false) ≈ var(array, dims=2, corrected=false)
-        
+    end
+    @testset "edgecases" begin
+        @test_throws ArgumentError s²(single_val)
+        @test_throws ArgumentError s²(single_column)
+        @test s²(single_val, corrected=false) == 0
+        @test s²(single_column, corrected=false) == [0; 0;;]
     end
 end
 
@@ -50,6 +56,12 @@ end
         @test s(list) ≈ std(list)
         @test s(array) ≈ std(array, dims=2)
         @test s(array, corrected=false) ≈ std(array, dims=2, corrected=false)
+    end
+    @testset "edgecases" begin
+        @test_throws ArgumentError s(single_val)
+        @test_throws ArgumentError s(single_column)
+        @test s(single_val, corrected=false) == 0
+        @test s(single_column, corrected=false) == [0; 0;;]
     end
 end
 
@@ -122,7 +134,8 @@ end
 
 noise = [0, -5, 0]
 noise_channels = [0 -5 0; 2 2 2]
-
+shorted_noise = [0, -5]
+reshaped_channels = [0 2; -5 2; 0 2]
 @testset "snr" begin
     @testset "shapes" begin
         @test size(snr(basic_signal, noise)) == ()
@@ -131,6 +144,10 @@ noise_channels = [0 -5 0; 2 2 2]
     @testset "values" begin
         @test snr(basic_signal, noise) ≈ 318 # 7950 / 25
         @test snr(multi_channel, noise_channels) ≈ [14 / 25; 28814 / 12;;]
+    end
+    @testset "dim mismatch" begin
+        @test_throws DimensionMismatch snr(basic_signal, shorted_noise)
+        @test_throws DimensionMismatch snr(multi_channel, reshaped_channels)        
     end
 end
 
@@ -142,5 +159,9 @@ end
     @testset "values" begin
         @test snr_db(basic_signal, noise) ≈ 10 * log10(318)
         @test snr_db(multi_channel, noise_channels) ≈ [10 * log10(14/25); 10*log10(28814/12);;]
+    end
+    @testset "dim mismatch" begin
+        @test_throws DimensionMismatch snr_db(basic_signal, shorted_noise)
+        @test_throws DimensionMismatch snr_db(multi_channel, reshaped_channels)        
     end
 end
