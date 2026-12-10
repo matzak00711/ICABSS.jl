@@ -1,19 +1,3 @@
-# Synthetic source signal generation
-# goal of this module: provide a set of benchmark source signals for testing ICA algorithms.
-# 1. Speech-like sources
-# Generate independent, speaker-like signals with changing pitch, vowel-like
-# formants, voiced and unvoiced segments, and pauses or syllable-like envelopes.
-# Vary these properties between speakers so their source signals are distinct.
-
-# 2. Controlled ICA benchmark sources
-# Generate independent non-Gaussian i.i.d. sources for testing FastICA.
-# Generate temporally correlated sources with distinct autocorrelation
-# structure (for example, AR processes) for testing SOBI.
-
-# 3. Shared generation settings
-# Keep sources at a common sample rate and duration; support reproducible
-# generation through an explicit random number generator or seed.
-
 ## lets repeated calls return exactly the same cached samples to avoid repeated calls
 const ESPEAK_PCM_CACHE = Dict{Tuple{String, String, Int, Int}, Vector{Float64}}()
 
@@ -28,16 +12,23 @@ function normalize_source!(source)
     return source
 end
 
+
+# AI Assistance Disclosure:
+# Co-Pilot was used to assist with the conversion of eSpeak-ng output
+# (raw PCM data) into the sampled audio signal, including PCM decoding
+# and linear interpolation for resampling.
+# The implementation was reviewed and adapted by the author.
+# All comments and explanations were written by the author.
 """
 	generate_speech_like_sources(n_sources, n_samples; sample_rate, rng, texts=nothing)
 
-Generate independent, speech-like source signals.
+	Generate independent, speech-like source signals. 
 
-`n_sources` and `n_samples` must be positive integers. `sample_rate` is the
-positive sampling frequency in hertz, and `rng` is the random number generator
-used to make generation reproducible. `texts` is an optional vector or tuple
-containing exactly `n_sources` strings, with one text per source. The intended
-result is a matrix of size `(n_sources, n_samples)`, with one source per row.
+	`n_sources` and `n_samples` must be positive integers. `sample_rate` is the
+	positive sampling frequency in hertz, and `rng` is the random number generator
+	used to make generation reproducible. `texts` is an optional vector or tuple
+	containing exactly `n_sources` strings, with one text per source. The intended
+	result is a matrix of size `(n_sources, n_samples)`, with one source per row.
 """
 function generate_speech_like_sources(n_sources, n_samples; sample_rate, rng, texts=nothing)
     n_sources > 0 || throw(ArgumentError("n_sources must be positive"))
@@ -134,7 +125,7 @@ end
 """
 	generate_iid_sources(n_sources, n_samples; rng)
 
-	Generate independent, non-Gaussian i.i.d. benchmark sources.
+	Generate independent, non-Gaussian i.i.d. benchmark sources for FastICA.
 
 	`n_sources` and `n_samples` must be positive integers. `rng` is the random
 	number generator used to make generation reproducible. The result is a matrix
@@ -161,10 +152,17 @@ function generate_iid_sources(n_sources, n_samples; rng)
     return sources
 end
 
+# AI Assistance Disclosure:
+# Co-Pilot was used to support the conceptual design of the
+# temporarily correlated source generation algorithm, particularly
+# the use of a burn-in period to reduce the influence of initial
+# conditions and the design of the autoregressive (AR) process.
+# The implementation was developed and adapted by the author.
+# All comments and explanations were written by the author.
 """
 	generate_temporarily_correlated_sources(n_sources, n_samples; ar_coefficients, rng)
 
-	Generate independent, temporally correlated AR(1) benchmark sources:
+	Generate independent, temporally correlated AR(1) benchmark sources for SOBI:
 	x_t = a * x_{t-1} + innovation
 	where: 
 	- innovation (or noise) is drawn from a symmetric exponential distribution.
@@ -175,7 +173,7 @@ end
 	provide one stationary AR(1) coefficient per source (each coefficient has
 	magnitude less than one). `rng` is the random number generator used to make
 	generation reproducible. The result is a matrix of size `(n_sources, n_samples)`,
-with one source per row.
+	with one source per row.
 """
 function generate_temporarily_correlated_sources(n_sources, n_samples; ar_coefficients, rng)
     n_sources > 0 || throw(ArgumentError("n_sources must be positive"))

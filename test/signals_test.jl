@@ -1,11 +1,15 @@
+# AI Disclosure:
+# Co-Pilot was used to assist with the implementation of this test file.
+# All comments and explanations were written by the author.
+
 using Random
 
-"""Compute the root-mean-square amplitude of a non-empty numeric signal vector."""
+"""Compute the root-mean-square of a non-empty numeric signal vector."""
 function mean_square_root(signal)
 	sqrt(sum(abs2, signal) / length(signal))
 end
 
-"""Compute RMS activity per frame for a signal vector and positive frame size."""
+"""Compute activity per frame for a signal vector and positive frame size."""
 function frame_root_mean_squared(signal, frame_size)
     # sqrt(1/N * sum(x_i^2)) 
     # frame of size N
