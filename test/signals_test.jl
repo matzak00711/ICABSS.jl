@@ -108,6 +108,14 @@ end
     # check if generation is reproducible with the same seed
 	repeated = generate_speech_like_sources(2, 32_000; sample_rate=16_000, rng=MersenneTwister(17))
 	@test sources == repeated
+
+    # check per-source custom texts and text-count validation
+    custom = generate_speech_like_sources(2, 32_000; sample_rate=16_000,
+        rng=MersenneTwister(17), texts=["The first speaker says a test sentence.", "The second speaker says another test sentence."])
+    @test size(custom) == (2, 32_000)
+    @test all(isfinite, custom)
+    @test_throws ArgumentError generate_speech_like_sources(2, 32_000;
+        sample_rate=16_000, rng=MersenneTwister(17), texts=["Only one text"])
 end
 
 @testset "i.i.d. non-Gaussian benchmark sources" begin
@@ -135,7 +143,7 @@ end
 
 @testset "Temporally correlated benchmark sources" begin
 	coefficients = [0.8, -0.5] 
-	sources = generate_colored_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
+	sources = generate_temporarily_correlated_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
 
 	@test size(sources) == (2, 20_000)
 	@test all(isfinite, sources) #no NaN or Inf
@@ -147,7 +155,7 @@ end
 
     @testset "Reproducibility" begin
         # check if generation is reproducible with the same seed
-        repeated = generate_colored_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
+        repeated = generate_temporarily_correlated_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
         @test sources == repeated
     end
 end
