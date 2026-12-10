@@ -2,5 +2,5 @@ using ICABSS
 using Test
 
 @testset "ICABSS.jl" begin
-    # Write your tests here.
+    include("signals_test.jl")
 end
