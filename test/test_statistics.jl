@@ -12,6 +12,8 @@ array = randn(5,100)
 list = rand(100)
 single_val= [1]
 single_column = [1; 1;;]
+empty_list = Float64[]
+empty_array = zeros(3, 0) # 3 channels, 0 samples
 @testset "mean" begin
     @testset "shapes" begin
         @test size(μ(array))==(5,1)
@@ -22,6 +24,10 @@ single_column = [1; 1;;]
         @test μ(list) ≈ mean(list)
         @test μ(array) ≈ mean(array, dims=2)
         
+    end
+    @testset "edgecases" begin
+        @test_throws ArgumentError μ(empty_list)
+        @test_throws ArgumentError μ(empty_array)
     end
 end
 
@@ -42,6 +48,10 @@ end
         @test_throws ArgumentError s²(single_column)
         @test s²(single_val, corrected=false) == 0
         @test s²(single_column, corrected=false) == [0; 0;;]
+        @test_throws ArgumentError s²(empty_list)
+        @test_throws ArgumentError s²(empty_list, corrected=false)
+        @test_throws ArgumentError s²(empty_array)
+        @test_throws ArgumentError s²(empty_array, corrected=false)
     end
 end
 
@@ -62,6 +72,10 @@ end
         @test_throws ArgumentError s(single_column)
         @test s(single_val, corrected=false) == 0
         @test s(single_column, corrected=false) == [0; 0;;]
+        @test_throws ArgumentError s(empty_list)
+        @test_throws ArgumentError s(empty_list, corrected=false)
+        @test_throws ArgumentError s(empty_array)
+        @test_throws ArgumentError s(empty_array, corrected=false)
     end
 end
 
@@ -119,6 +133,12 @@ end
         @test P̂(basic_signal) ≈ 2650
         @test P̂(multi_channel) ≈ [14 / 3; 28814 / 3;;]
     end
+    @testset "edgecases" begin
+        @test avg_power([0, 0, 0]) == 0
+        @test avg_power([0 0; 0 0]) == [0; 0;;]
+        @test_throws ArgumentError avg_power(empty_list)
+        @test_throws ArgumentError avg_power(empty_array)
+    end
 end
 
 @testset "rms" begin
@@ -130,12 +150,20 @@ end
         @test rms(basic_signal) ≈ sqrt(2650)
         @test rms(multi_channel) ≈ [sqrt(14 / 3); sqrt(28814 / 3);;]
     end
+    @testset "edgecases" begin
+        @test rms([0, 0, 0]) == 0
+        @test rms([0 0; 0 0]) == [0; 0;;]
+        @test_throws ArgumentError rms(empty_list)
+        @test_throws ArgumentError rms(empty_array)
+    end
 end
 
 noise = [0, -5, 0]
 noise_channels = [0 -5 0; 2 2 2]
 shorted_noise = [0, -5]
 reshaped_channels = [0 2; -5 2; 0 2]
+zero_noise = [0, 0, 0]
+zero_noise_channel = [0 -5 0; 0 0 0] # second channel has zero power
 @testset "snr" begin
     @testset "shapes" begin
         @test size(snr(basic_signal, noise)) == ()
@@ -149,6 +177,20 @@ reshaped_channels = [0 2; -5 2; 0 2]
         @test_throws DimensionMismatch snr(basic_signal, shorted_noise)
         @test_throws DimensionMismatch snr(multi_channel, reshaped_channels)        
     end
+    # AI Generated (Claude Opus 5.5, medium) — Start
+    @testset "edgecases" begin
+        @test_throws DomainError snr(basic_signal, zero_noise)
+        @test_throws DomainError snr(multi_channel, zero_noise_channel)
+        @test snr([0, 0, 0], noise) == 0 # zero signal power is fine
+        @test_throws ArgumentError snr(empty_list, empty_list)
+        @test_throws ArgumentError snr(empty_array, empty_array)
+    end
+    @testset "mixed inputs" begin
+        # a matrix and a vector cannot be compared
+        @test_throws MethodError snr(multi_channel, noise)
+        @test_throws MethodError snr(basic_signal, noise_channels)
+    end
+    # AI Generated (Claude Opus 5.5, medium) — End
 end
 
 @testset "snr_db" begin
@@ -164,4 +206,42 @@ end
         @test_throws DimensionMismatch snr_db(basic_signal, shorted_noise)
         @test_throws DimensionMismatch snr_db(multi_channel, reshaped_channels)        
     end
+    # AI Generated (Claude Opus 5.5, medium) — Start
+    @testset "edgecases" begin
+        @test_throws DomainError snr_db(basic_signal, zero_noise)
+        @test_throws DomainError snr_db(multi_channel, zero_noise_channel)
+        @test snr_db([0, 0, 0], noise) == -Inf # zero signal power -> -Inf dB
+        @test_throws DomainError snr_db([NaN, 1.0, 2.0], [1.0, 1.0, 1.0])
+        @test_throws ArgumentError snr_db(empty_list, empty_list)
+        @test_throws ArgumentError snr_db(empty_array, empty_array)
+    end
+    @testset "mixed inputs" begin
+        @test_throws MethodError snr_db(multi_channel, noise)
+        @test_throws MethodError snr_db(basic_signal, noise_channels)
+    end
+    # AI Generated (Claude Opus 5.5, medium) — End
 end
+
+# AI Generated (Claude Opus 5.5, medium) — Start
+@testset "extreme values" begin
+    # Integer inputs near typemax/typemin must not overflow silently
+    big_int = typemax(Int)
+    @testset "integer overflow" begin
+        @test μ([big_int, big_int]) ≈ Float64(big_int)
+        @test μ([big_int big_int]) ≈ [Float64(big_int);;]
+        @test peak_amplitude([typemin(Int), 0]) ≈ -Float64(typemin(Int))
+        @test peak_to_peak([typemin(Int), big_int]) ≈ Float64(big_int) - Float64(typemin(Int))
+        @test energy([big_int, big_int]) ≈ 2 * Float64(big_int)^2
+        @test avg_power([big_int, big_int]) ≈ Float64(big_int)^2
+        @test rms([big_int, big_int]) ≈ Float64(big_int)
+        @test snr([big_int, big_int], [1, 1]) ≈ Float64(big_int)^2
+    end
+    @testset "very large and very small floats" begin
+        @test μ([1e300, 1e300]) ≈ 1e300
+        @test rms([1e100, 1e100]) ≈ 1e100
+        @test rms([1e-100, 1e-100]) ≈ 1e-100
+        @test s²([1e-100, 3e-100]) ≈ 2e-200
+        @test snr_db([1e50, 1e50], [1e-50, 1e-50]) ≈ 2000
+    end
+end
+# AI Generated (Claude Opus 5.5, medium) — End

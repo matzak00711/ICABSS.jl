@@ -33,6 +33,22 @@
 #       Department of Electrical Engineering and Computer Science
 #                       University of Maryland
 # URL: https://ee.stanford.edu/~gray/sp.pdf
+
+# AI Generated (Claude Opus 5.5, medium) — Start
+# Input validation helpers.
+# A reduction over zero samples would silently return NaN (0/0), so we throw instead.
+check_nonempty(signal::Vector) =
+    isempty(signal) && throw(ArgumentError("Signal must contain at least one sample."))
+check_nonempty(data::Matrix) =
+    size(data, 2) == 0 && throw(ArgumentError("Data must contain at least one sample per channel."))
+
+# A zero noise power would silently make the SNR Inf (or NaN if the signal power is zero too).
+check_nonzero_power(p::Real) =
+    iszero(p) && throw(DomainError(p, "Noise power is zero; SNR is undefined."))
+check_nonzero_power(p::AbstractArray) =
+    any(iszero, p) && throw(DomainError(p, "Noise power is zero in at least one channel; SNR is undefined."))
+# AI Generated (Claude Opus 5.5, medium) — End
+
 """
     mean(input)
         𝔼(input)
@@ -51,11 +67,15 @@ For a matrix shaped `channels` x `samples`, return one mean per channel
 
 The sample mean estimates the expected value of the underlying signal.
 """
-mean(signal::Vector{<:Real}) = # Vector implementation
-    sum(signal) / length(signal) # ℝ
+function mean(signal::Vector{<:Real}) # Vector implementation
+    check_nonempty(signal)
+    sum(float, signal) / length(signal) # ℝ; float avoids integer overflow
+end
 
-mean(data::Matrix{<:Real}) = # Matrix implementation
-    sum(data; dims=2) ./ size(data, 2) # ℝᵈˣ¹
+function mean(data::Matrix{<:Real}) # Matrix implementation
+    check_nonempty(data)
+    sum(float, data; dims=2) ./ size(data, 2) # ℝᵈˣ¹
+end
 
 𝔼(data::Union{Vector{<:Real}, Matrix{<:Real}}) = # Expectancy
     mean(data)
@@ -137,9 +157,9 @@ s(input::Union{Vector{<:Real}, Matrix{<:Real}}; corrected::Bool=true) =
 Shows the biggest peak of the input.
 """
 peak_amplitude(signal::Vector{<:Real}) = # Vector implementation
-    maximum(abs, signal) # ℝ
+    maximum(abs, float.(signal)) # ℝ; float avoids abs(typemin(Int)) overflow
 peak_amplitude(data::Matrix{<:Real}) =  # Matrix implementation
-    maximum(abs, data; dims=2) # ℝᵈˣ¹
+    maximum(abs, float.(data); dims=2) # ℝᵈˣ¹
 
 """
     peak_to_peak(input)
@@ -147,9 +167,9 @@ peak_amplitude(data::Matrix{<:Real}) =  # Matrix implementation
 Shows the total dynamic swing - the distance between the lowest and highest value.
 """
 peak_to_peak(signal::Vector{<:Real}) = # Vector implementation
-    maximum(signal) - minimum(signal) # ℝ
+    float(maximum(signal)) - float(minimum(signal)) # ℝ; float avoids integer overflow
 peak_to_peak(data::Matrix{<:Real}) = # Matrix implementation
-    maximum(data; dims=2) .- minimum(data; dims=2) # ℝᵈˣ¹
+    float.(maximum(data; dims=2)) .- float.(minimum(data; dims=2)) # ℝᵈˣ¹
 
 """
     rms(input)
@@ -161,10 +181,10 @@ Computes the effective magnitude of the signal - the root mean square.
 ```
 """
 rms(signal::Vector{<:Real}) = # Vector implementation
-    sqrt(sum(abs2, signal) / length(signal)) # ℝ
+    sqrt(avg_power(signal)) # ℝ
 
 rms(data::Matrix{<:Real}) = # Matrix implementation
-    sqrt.(sum(abs2, data; dims=2) ./ size(data, 2)) # ℝᵈˣ¹
+    sqrt.(avg_power(data)) # ℝᵈˣ¹
 
 """
     energy(input)
@@ -190,10 +210,10 @@ E_x \\approx \\Delta t \\sum_{n=1}^{N}\\left|x\\left[n]\\right]\\right|^2.
 ```
 """
 energy(data::Vector{<:Real}) = # Vector implementation
-    sum(abs2, data) # ℝ
+    sum(abs2, float.(data)) # ℝ; float avoids integer overflow
 
 energy(data::Matrix{<:Real}) = # Matrix implementation
-    sum(abs2, data; dims=2) # ℝᵈˣ¹
+    sum(abs2, float.(data); dims=2) # ℝᵈˣ¹
 
 E(input::Union{Vector{<:Real}, Matrix{<:Real}}) = # Mathematical notation
     energy(input) 
@@ -215,11 +235,15 @@ For a vector of 𝙽 samples:
 ```
 For a `channels × samples` matrix, return one average power per channel.
 """
-avg_power(signal::Vector{<:Real}) = # Vector implementation
+function avg_power(signal::Vector{<:Real}) # Vector implementation
+    check_nonempty(signal)
     E(signal) / length(signal) # ℝ
+end
 
-avg_power(data::Matrix{<:Real}) = # Matrix implementation
+function avg_power(data::Matrix{<:Real}) # Matrix implementation
+    check_nonempty(data)
     E(data) ./ size(data, 2) # ℝᵈˣ¹
+end
 
 P̂(input::Union{Vector{<:Real}, Matrix{<:Real}}) = # Mathematical notation
     avg_power(input)
@@ -232,13 +256,19 @@ Returns the signal-to-noise power ratio.
 ```math
 \\mathrm{SNR} = \\frac{\\hat{P}_{\\mathrm{signal}}}{\\hat{P}_{\\mathrm{noise}}}
 ```
+
+Throws a `DimensionMismatch` if the shapes differ.
+Throws `ArgumentError` for empty inputs.
+Throws `DomainError` if the noise power is zero.
 """
 function snr(signal::Vector{<:Real}, noise::Vector{<:Real}) # Vector implementation
     length(signal) == length(noise) || 
         throw(DimensionMismatch(
             "Signal and noise must have the same length; got $(length(signal)) and $(length(noise)).")
         )
-    P̂(signal) / P̂(noise) # ℝ
+    P_noise = P̂(noise)
+    check_nonzero_power(P_noise)
+    P̂(signal) / P_noise # ℝ
 end
 
 function snr(data::Matrix{<:Real}, noise::Matrix{<:Real}) # Matrix implementation
@@ -246,7 +276,9 @@ function snr(data::Matrix{<:Real}, noise::Matrix{<:Real}) # Matrix implementatio
         throw(DimensionMismatch(
             "Signal and noise must have the same size; got $(size(data)) and $(size(noise)).")
         )
-    P̂(data) ./ P̂(noise) # ℝᵈˣ¹
+    P_noise = P̂(noise)
+    check_nonzero_power(P_noise)
+    P̂(data) ./ P_noise # ℝᵈˣ¹
 end
 
 """
@@ -259,4 +291,9 @@ Returns the signal-to-noise ratio in decibels.
     10\\cdot\\log_{10}\\frac{\\hat{P}_{\\mathrm{signal}}}{\\hat{P}_{\\mathrm{noise}}}
 ```
 """
-snr_db(signal, noise) = 10 .* log10.(snr(signal, noise))
+function snr_db(signal, noise)
+    ratio = snr(signal, noise)
+    # Sanity check for NaN
+    any(isnan, ratio) && throw(DomainError(ratio, "SNR is NaN"))
+    10 .* log10.(ratio)
+end
