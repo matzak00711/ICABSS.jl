@@ -1,4 +1,4 @@
-# AI Generated — Start
+# AI Generated — Start (Codex, GPT 6.2 Sol)
 @testset "Signal mixing" begin
     S = [1 2 3; 4 5 6]
 
@@ -12,4 +12,4 @@
     expected = [0.6 -0.3 0.4; 0.85 0.1 -0.25]
     @test mix_signals(A, audio_sources) ≈ expected
 end
-# AI Generated — End
+# AI Generated — End (Codex, GPT 6.2 Sol)
