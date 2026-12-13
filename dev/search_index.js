@@ -1,3 +1,3 @@
 var documenterSearchIndex = {"docs":
-[{"category":"section","location":"#ICABSS","page":"Home","text":"Documentation for ICABSS.\n\n","title":"ICABSS"}]
+[{"category":"section","location":"#ICABSS","page":"Home","text":"Documentation for ICABSS.\n\n","title":"ICABSS"},{"category":"method","location":"#ICABSS.mix_signals-Tuple{AbstractMatrix, AbstractMatrix}","page":"Home","text":"mix_signals(A::AbstractMatrix, S::AbstractMatrix) -> AbstractMatrix\n\nReturn the microphone mixtures A * S for sources which are time aligned. Rows of S are sources and columns are time samples. Each row of A gives the source weights for one microphone and produces one output row. For the ICA workflow, use at least as many microphones as sources.\n\nExamples\n\njulia> mix_signals([1 2; 2 1], [1 2; 3 4])\n2×2 Matrix{Int64}:\n 7  10\n 5   8\n\n\n\n\n\n","title":"ICABSS.mix_signals"}]
 }
