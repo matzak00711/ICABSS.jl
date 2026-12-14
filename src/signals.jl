@@ -15,7 +15,7 @@ end
 
 
 # AI Assistance Disclosure:
-# Co-Pilot was used to assist with the wav-decoding implementation.
+# Co-Pilot (model gpt-6-luna)  was used to assist with the wav-decoding implementation.
 """
     decode_espeak_wav(wav)
 
@@ -153,7 +153,7 @@ end
 
 
 # AI Assistance Disclosure:
-# Co-Pilot was used to assist with the conversion of eSpeak-ng output
+# Co-Pilot (model gpt-6-luna)  was used to assist with the conversion of eSpeak-ng output
 # (raw PCM data) into the sampled audio signal, including PCM decoding
 # and linear interpolation for resampling.
 # The implementation was reviewed and adapted by the author.
@@ -262,7 +262,7 @@ function generate_iid_sources(n_sources, n_samples; rng)
 end
 
 # AI Assistance Disclosure:
-# Co-Pilot was used to support the conceptual design of the
+# Co-Pilot (model gpt-6-luna) was used to support the conceptual design of the
 # temporarily correlated source generation algorithm, particularly
 # the use of a burn-in period to reduce the influence of initial
 # conditions and the design of the autoregressive (AR) process.
