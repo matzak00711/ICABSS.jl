@@ -1,4 +1,4 @@
-# This audio_test.jl was made with help of AI.
+# This audio_test.jl was made with help of AI model: GPT-6.2
 using Test
 using ICABSS
 using WAV: wavwrite, wavread
