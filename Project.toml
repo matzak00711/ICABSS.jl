@@ -3,5 +3,8 @@ uuid = "b55f63b8-305f-493e-9ee0-03205bc5e070"
 authors = ["Mateusz Zakrzewski <m.zakrzewski@campus.tu-berlin.de>", "Ersin Cirganis <ersin.cirganis@campus.tu-berlin.de>", "Carla Victoria Matthews <c.matthews@campus.tu-berlin.de>", "Patryk Eryk Merino-Wisniewski <p.merino-wisniewski@campus.tu-berlin.de>", "Nguyen Khanh Tran <nguyen.khanh.tran@campus.tu-berlin.de>"]
 version = "1.0.0-DEV"
 
+[deps]
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
 [compat]
 julia = "1.11"
