@@ -89,6 +89,37 @@ function lag_one_correlation(signal)
 end
 
 @testset "Speech-like source generation" begin
+	@testset "WAV decoding and resampling" begin
+		@test ICABSS.read_le16(UInt8[0x34, 0x12], 1) == 0x1234
+		@test ICABSS.read_le32(UInt8[0x78, 0x56, 0x34, 0x12], 1) == 0x12345678
+
+		fixture_path = joinpath(@__DIR__, "fixtures", "tiny_pcm.wav") #use test .wav audio file
+		wav = read(fixture_path)
+
+		source_rate, samples = ICABSS.decode_espeak_wav(wav)
+		@test source_rate == 8_000
+		@test length(samples) == 8_000
+		@test samples[1] == 0.0
+		@test isapprox(samples[2], 0.5 * sin(2pi * 440 / source_rate); atol=1e-4)
+		padded = ICABSS.resample_speech_samples(samples, source_rate, 8_000, 8_002)
+		@test padded[1:8_000] == samples
+		@test padded[8_001:8_002] == [0.0, 0.0]
+		@test ICABSS.resample_speech_samples([0.0, 1.0], 8_000, 16_000, 4) ==
+			[0.0, 0.5, 1.0, 0.0]
+
+		## test that the decoder correctly identifies a placeholder value in the data chunk of the WAV file
+		placeholder_wav = copy(wav)
+		data_chunk = findfirst(index -> wav[index:(index + 3)] == codeunits("data"), 37:(length(wav) - 7))
+		@test data_chunk !== nothing
+		placeholder_wav[(data_chunk + 4):(data_chunk + 7)] = UInt8[0x00, 0xf0, 0xff, 0x7f]
+		@test ICABSS.decode_espeak_wav(placeholder_wav) == (source_rate, samples)
+
+		## test that the decoder throws an error for invalid WAV files
+		@test_throws ArgumentError ICABSS.decode_espeak_wav(UInt8[])
+		@test_throws ArgumentError ICABSS.decode_espeak_wav(wav[1:(end - 1)])
+		@test_throws ArgumentError ICABSS.decode_espeak_wav(UInt8[])
+	end
+
     # 2 second signal, 16 kHz sample rate, 2 speakers, reproducible with seed 17
 	sources = generate_speech_like_sources(2, 32_000; sample_rate=16_000, rng=MersenneTwister(17))
 
@@ -147,7 +178,7 @@ end
 
 @testset "Temporally correlated benchmark sources" begin
 	coefficients = [0.8, -0.5] 
-	sources = generate_temporarily_correlated_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
+	sources = generate_temporally_correlated_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
 
 	@test size(sources) == (2, 20_000)
 	@test all(isfinite, sources) #no NaN or Inf
@@ -159,7 +190,7 @@ end
 
     @testset "Reproducibility" begin
         # check if generation is reproducible with the same seed
-        repeated = generate_temporarily_correlated_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
+        repeated = generate_temporally_correlated_sources(2, 20_000; ar_coefficients=coefficients, rng=MersenneTwister(31))
         @test sources == repeated
     end
 end
