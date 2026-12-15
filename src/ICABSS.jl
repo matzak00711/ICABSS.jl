@@ -4,6 +4,7 @@ module ICABSS
 using Random
 
 include("audio.jl")
+export load_audio, save_audio
 
 include("signals.jl")
 export generate_speech_like_sources

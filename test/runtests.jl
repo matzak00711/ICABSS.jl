@@ -2,6 +2,7 @@ using ICABSS
 using Test
 
 @testset "ICABSS.jl" begin
+    include("audio_test.jl")
     include("signals_test.jl")
     @testset "Statistics" begin include("test_statistics.jl") end
 
