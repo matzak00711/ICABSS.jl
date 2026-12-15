@@ -108,12 +108,12 @@ Source:
 """
 function mean(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
-    sum(signal) / length(signal) # ℝ
+    sum(float, signal) / length(signal) # ℝ
 end # ℝ
 
 function mean(data::Matrix{<:Real}) # Matrix implementation
     _require_samples(data, 1)
-    sum(data; dims=2) ./ size(data, 2) # ℝᵈˣ¹
+    sum(float, data; dims=2) ./ size(data, 2) # ℝᵈˣ¹
 end # ℝᵈˣ¹
 
 const μ = mean # Mathematical Notation
@@ -236,11 +236,11 @@ Shows the biggest peak of the input.
 """
 function peak_amplitude(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
-    maximum(abs, signal)
+    maximum(abs, float.(signal))
 end # ℝ
 function peak_amplitude(data::Matrix{<:Real})  # Matrix implementation
     _require_samples(data, 1)
-    maximum(abs, data; dims=2)
+    maximum(abs, float.(data); dims=2)
 end # ℝᵈˣ¹
 
 """
@@ -249,9 +249,9 @@ end # ℝᵈˣ¹
 Shows the total dynamic swing - the distance between the lowest and highest value.
 """
 peak_to_peak(signal::Vector{<:Real}) = # Vector implementation
-    float(maximum(signal)) - float(minimum(signal)) # ℝ; float avoids integer overflow
+    maximum(float.(signal)) - minimum(float.(signal)) # ℝ; float avoids integer overflow
 peak_to_peak(data::Matrix{<:Real}) = # Matrix implementation
-    float.(maximum(data; dims=2)) .- float.(minimum(data; dims=2)) # ℝᵈˣ¹
+    maximum(float.(data); dims=2) .- minimum(float.(data); dims=2) # ℝᵈˣ¹
 
 """
     energy(input)
@@ -281,12 +281,12 @@ Source:
 """
 function energy(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
-    sum(abs2, signal) 
+    sum(abs2, float.(signal)) 
 end # ℝ
 
 function energy(data::Matrix{<:Real}) # Matrix implementation
     _require_samples(data, 1)
-    sum(abs2, data; dims=2)
+    sum(abs2, float.(data); dims=2)
 end # ℝᵈˣ¹
 
 const E = energy # Mathematical notation
@@ -335,12 +335,12 @@ Computes the effective magnitude of the signal - the root mean square.
 """
 function rms(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
-    sqrt(sum(abs2, signal) / length(signal))
+    sqrt(avg_power(signal))
 end # ℝ
 
 function rms(data::Matrix{<:Real}) # Matrix implementation
     _require_samples(data, 1)
-    sqrt.(sum(abs2, data; dims=2) ./ size(data, 2)) 
+    sqrt.(avg_power(data)) 
 end# ℝᵈˣ¹
 
 """
@@ -358,20 +358,36 @@ Throws `DomainError` if the noise power is zero.
 """
 function snr(signal::Vector{<:Real}, noise::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
+    
     length(signal) == length(noise) || 
         throw(DimensionMismatch(
             "Signal and noise must have the same length; got $(length(signal)) and $(length(noise)).")
         )
-    P̂(signal) / P̂(noise)
+
+    all(isfinite, signal) && all(isfinite, noise) ||
+        throw(DomainError((signal, noise), "Inputs must be finite."))
+
+    P̂_noise = P̂(noise)
+    check_nonzero_power(P̂_noise)
+
+    P̂(signal) / P̂_noise
 end # ℝ
 
 function snr(data::Matrix{<:Real}, noise::Matrix{<:Real}) # Matrix implementation
     _require_samples(data, 1)
+    
     size(data) == size(noise) ||
         throw(DimensionMismatch(
             "Signal and noise must have the same size; got $(size(data)) and $(size(noise)).")
         )
-    P̂(data) ./ P̂(noise)
+
+    all(isfinite, data) && all(isfinite, noise) ||
+        throw(DomainError((data, noise), "Inputs must be finite."))
+
+    P̂_noise = P̂(noise)
+    check_nonzero_power(P̂_noise)
+
+    P̂(data) ./ P̂_noise
 end# ℝᵈˣ¹
 
 """

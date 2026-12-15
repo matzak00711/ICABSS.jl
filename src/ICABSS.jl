@@ -16,7 +16,6 @@ include("statistics.jl")
 include("mixing.jl")
 export mix_signals
 
-include("statistics.jl")
 include("preprocessing.jl")
 
 end
