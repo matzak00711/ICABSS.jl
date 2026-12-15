@@ -14,6 +14,12 @@ makedocs(;
     ),
     pages=[
         "Home" => "index.md",
+        # AI Generated — Start (Claude Code, claude-opus-5-5)
+        "Audio" => "audio.md",
+        "Signals" => "signals.md",
+        "Mixing" => "mixing.md",
+        "Statistics" => "statistics.md",
+        # AI Generated — End (Claude Code, claude-opus-5-5)
     ],
 )
 
