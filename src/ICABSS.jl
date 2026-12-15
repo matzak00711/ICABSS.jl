@@ -12,7 +12,7 @@ export generate_iid_sources
 export generate_temporally_correlated_sources
 
 include("statistics.jl")
-# Write your package code here.
+
 include("mixing.jl")
 export mix_signals
 
