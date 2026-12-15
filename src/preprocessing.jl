@@ -13,13 +13,16 @@
 # Literature used:
 #   [1] Independent component analysis: an introduction
 #           by James V. Stone
+#
+#   [2] Independent Component Analysis: Algorithms and Applications
+#            by Aapo Hyvärinen and Erkki Oja
 # 
 #
 # This module is a backbone for Independent Component Analysis (ICA).
 # 
 # "ICA is a method for automatically identifying the underlying factors 
 # in a given data set." [1]
-
+#
 # Assumption:
 #   ("physically realistic") different physical processes generate unrelated signals.
 #
@@ -59,11 +62,68 @@
 # "Instead of asking what amplitude does the signal have at a particular time,
 # we ask how frequently does a particular amplitude occur?"
 # 
-function centering()
 
-end
+using .Statistics
+using LinearAlgebra
 
-function whitening()
+"""
+    centering(input)
+        x̄(input)
 
+Center the data by subtracting its mean vector (see `Statistics.mean(input)`).
+
+Source: [2, chap. 5.1]
+"""
+centering(input::Union{Vector{<:Real}, Matrix{<:Real}}) = # Universal implementation
+    input .- mean(input) 
+
+x̄(input) = centering(input) # Mathematical notation
+
+"""
+    whitening(data; k, tol)
+
+Whiten the observed variables by transforming the observed vector x linearly 
+so that we obtain a new vector x̃ whose components are uncorrelated and their
+variances equal unit. It mus follow: 𝔼{x̃x̃ᵀ} = I.
+
+Whitening is always possible.
+
+Source: [2, chap. 5.2]
+"""
+function whitening(
+    data::Matrix{<:Real}; 
+    k::Int=size(data, 1), 
+    tol::Union{Real, Nothing}=nothing
+)
+    d, N = size(data) # features x samples
+    
+    _require_samples(data, 1)
+    
+    1 <= k <= d ||
+        throw(ArgumentError("Invalid number of components."))
+
+    X̄ = centering(data)
+    C = cov(X̄)
+
+    F = eigen(Symmetric(C))
+    λ = F.values[end-k+1:end]
+
+    # Default numerical tolerance
+    tol = something(tol, d * eps(eltype(λ)) * maximum(λ))
+
+    isfinite(tol) && tol >= 0 ||
+        throw(ArgumentError("Tolerance must be finite and non-negative."))
+
+    # Numerical rank validation
+    any(λ .<= tol) &&
+        throw(ArgumentError("Insufficient numerical rank for whitening."))
+
+    E = F.vectors[:, end-k+1:end]
+    D = Diagonal(1 ./ sqrt.(λ))
+
+    V = D * E'
+    Z = V * X̄
+
+    return Z, V
 end
 

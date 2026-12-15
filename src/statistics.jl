@@ -2,6 +2,7 @@
 #
 # Functions:
 #   Mean:                       `mean(input)`
+#   Moment:                     `moment(input)`
 #   Central moment:             `central_moment(input)`
 #   Variance:                   `var(input; corrected)`
 #   Standard Deviation:         `std(input; corrected)`
@@ -20,8 +21,6 @@
 #   Crosscorrelation            ``
 #   Kurtosis                    `kurtosis(input)`
 #   Skewness                    `skewness(input)`
-#   Moment                      ``
-#   Central moment              ``
 #   Negative entropy            ``
 #   Entropy                     ``
 #   Mutual information          ``
@@ -79,6 +78,14 @@ function _require_samples(data::Matrix{<:Real}, n::Integer)
         throw(ArgumentError("Data must contain at least $n samples per channel."))
     return nothing
 end
+
+# AI Generated (Claude Opus 5.5, medium) — Start
+# A zero noise power would silently make the SNR Inf (or NaN if the signal power is zero too).
+check_nonzero_power(p::Real) =
+    iszero(p) && throw(DomainError(p, "Noise power is zero; SNR is undefined."))
+check_nonzero_power(p::AbstractArray) =
+    any(iszero, p) && throw(DomainError(p, "Noise power is zero in at least one channel; SNR is undefined."))
+# AI Generated (Claude Opus 5.5, medium) — End
 
 """
     mean(input)
@@ -551,7 +558,7 @@ function kurtosis(input::Union{Vector{<:Real}, Matrix{<:Real}})
     μ₄ = central_moment(input, 4)
     
     μ₄ ./ (μ₂).^2
-end
+end# Vector: ℝ and Matrix: ℝᵈˣ¹
 
 """
     skewness(data)
