@@ -2,15 +2,29 @@
 #
 # Functions:
 #   Mean:                       `mean(input)`
-#   Variance:                   `var(input)`
-#   Standard Deviation:         `std(input)`
+#   Central moment:             `central_moment(input)`
+#   Variance:                   `var(input; corrected)`
+#   Standard Deviation:         `std(input; corrected)`
 #   Peak Amplitude:             `peak_amplitude(input)`
 #   Peak to Peak:               `peak_to_peak(input)`
-#   Root Mean Square:           `rms(input)`
 #   Energy:                     `energy(input)`
 #   Average Power:              `avg_power(input)`
+#   Root Mean Square:           `rms(input)`
 #   Signal-to-noise ratio:      `snr(input, noise)`
 #   Signal-to-noise ratio (dB): `snr_db(input, noise)`
+#   Covariance                  `covariance(data)`
+#   Logged Covariance           ``
+#   Correlation                 `correlation(data; corrected)`
+#   Autocov                     ``
+#   Autocorr                    ``
+#   Crosscorrelation            ``
+#   Kurtosis                    `kurtosis(input)`
+#   Skewness                    `skewness(input)`
+#   Moment                      ``
+#   Central moment              ``
+#   Negative entropy            ``
+#   Entropy                     ``
+#   Mutual information          ``
 #
 # Inputs are real-valued Vectors or Matrices, containing finite data.
 # A vector represents one channel with N samples.
@@ -21,10 +35,16 @@
 #   signal:     `Vector` ∈ ℝᴺ       # one channel
 #   data:       `Matrix` ∈ ℝᵈˣᴺ     # d channels, N samples
 #
+# Examples"
+# signal = [10.0, 12.0, 2.0, 3.0]
+# data = [10.0 -12.0  2.0 3.0;
+#          1.0   2.0 -2.0 1.0;
+#         -1.0   4.0  2.0 0.0]
+#
 # At the end of each function definition mathematical aliases are provided where useful.
 #
 # A major part of the formulas were taken from:
-#           `An Introduction to Statistical Signal Processing`
+#   [1]     `An Introduction to Statistical Signal Processing`
 #                   by Robert M. Gray and Lee D. Davisson
 #                       Information System Laboratry
 #                   Department of Electrical Engineering
@@ -32,43 +52,107 @@
 #                                   and
 #       Department of Electrical Engineering and Computer Science
 #                       University of Maryland
-# URL: https://ee.stanford.edu/~gray/sp.pdf
+#
+#   [2]                 `Statistical Inference`
+#               by George Casella and Roger L. Berger
+#                       2nd ed. (Duxbury, 2002)
+"""
+    _require_samples(input) 
+
+Check that `input` contains at least `n` samples. Returns nothing if 
+it passes, otherwise it throws an `ArgumentError`.
+
+For a vector, check whether there are at least `n` samples.
+For a matrix, check whether it has a least one channel and at least
+`n` samples per channel.
+"""
+function _require_samples(signal::Vector{<:Real}, n::Integer)
+    length(signal) >= n ||
+        throw(ArgumentError("Signal must contain at least $n one sample."))
+    return nothing
+end
+
+function _require_samples(data::Matrix{<:Real}, n::Integer)
+    size(data, 1) > 0 ||
+        throw(ArgumentError("Data must contain at least one channel."))
+    size(data, 2) >= n ||
+        throw(ArgumentError("Data must contain at least $n samples per channel."))
+    return nothing
+end
+
 """
     mean(input)
         𝔼(input)
         μ(input)
 
-Compute the arithmetic mean.
+Compute the arithmetic mean. 
 
 ```math
 \\mu = \\frac{1}{N}\\sum_{n=1}^{N}x_{n}.
 ```
-Eq. (2.42)
 
 For a vector, return a scalar.
 For a matrix shaped `channels` x `samples`, return one mean per channel
     as a `channels × 1` matrix.
 
-The sample mean estimates the expected value of the underlying signal.
+Source:
+- `mean`:   [1, §4.1, p.183]
+- `expectation`:   [1, §4.1-4.2, pp. 183-186]
 """
-mean(signal::Vector{<:Real}) = # Vector implementation
+function mean(signal::Vector{<:Real}) # Vector implementation
+    _require_samples(signal, 1)
     sum(signal) / length(signal) # ℝ
+end # ℝ
 
-mean(data::Matrix{<:Real}) = # Matrix implementation
+function mean(data::Matrix{<:Real}) # Matrix implementation
+    _require_samples(data, 1)
     sum(data; dims=2) ./ size(data, 2) # ℝᵈˣ¹
+end # ℝᵈˣ¹
 
-𝔼(data::Union{Vector{<:Real}, Matrix{<:Real}}) = # Expectancy
-    mean(data)
+const μ = mean # Mathematical Notation
+const 𝔼 = mean # Expectancy
 
-μ(input::Union{Vector{<:Real}, Matrix{<:Real}}) = # Mathematical Notation
-    mean(input)
+"""
+    central_moment(input)
+        μₖ(input, k)
+
+Compute the empirical k-th central moment.
+
+```math
+\\hat{\\mu}_k(x, u) = \\frac{1}{N}\\sum_{n=1}^{N}\\left(x_n-\\bar{x}\\right)^k.
+```
+
+The theoretical central moment is defined by
+```math
+\\hat{\\mu}_k(x, u) = \\mathbb{E}\\left[ \\left(x - \\mu\\right)^k \\right]
+```
+
+For a vector, return a scalar.
+For a matrix shaped `channels` x `samples`, return one mean per channel
+    as a `channels × 1` matrix.
+
+Source:
+- `k-th central moment`:    [2, §2.3, def. 2.3.1]
+
+See also: [`mean`](@ref)
+"""
+function central_moment(
+    input::Union{Vector{<:Real}, Matrix{<:Real}}, 
+    k::Integer
+) # Vector implementation
+    k >= 0 ||
+        throw(ArgumentError("Moment order must be nonnegative."))
+    x̄ = mean(input)
+    mean((input .- x̄).^k)
+end # Vector: ℝ and Matrix: ℝᵈˣ¹
+
+const μₖ = central_moment # Mathematical notation
 
 """
     var(input; corrected)
         s²(input; corrected)
 
 Compute the arithmetic variance.
-
 
 ```math
 s^{2}(x) = \\left\\{ 
@@ -85,31 +169,36 @@ For a vector, return a scalar.
 For a matrix shaped `channels` x `samples`, return one variance per channel
     as a `channels × 1` matrix.
 
-`corrected=true` applies Bessel's correction - use when describing a sample from a larger process or population. 
-    The 𝙽-1 correction compensates for the resulting downward bias under the assumption that samples are uncorrelated.
-    For time-series signals, that assumption may not hold.
-`corrected=false` computes the variance using 𝙽 - if the list is the complete record we want to describe.
+`corrected=true` applies Bessel's correction. For an independent random sample, dividing
+by 𝙽-1 makes the sample variance an unbiased estimator of the population variance. For
+correlated time-series samples, this guarantee generally does not hold.
+
+`corrected=false` uses `𝙽` in the denominator. Use it to describe the variance of the
+complete finite record.
+
+Source:
+- `variance`: [1, §4.6.2, p. 201].
+- `Bessel's correction`: [2, §5.2, Theorem 5.2.6, pp. 213-214]
+
+See also: [`mean`](@ref)
 """
 function var(signal::Vector{<:Real}; corrected::Bool=true) # Vector implementation
+    _require_samples(signal, corrected ? 2 : 1)
+    
     N = length(signal)
-    # Are there enough entry points?
-    N > (corrected ? 1 : 0) ||
-        throw(ArgumentError("Not enough samples to compute variance."))
     denominator = corrected ? N - 1 : N
     sum((signal .- mean(signal)).^2) / denominator
 end # ℝ
 
 function var(data::Matrix{<:Real}; corrected::Bool=true) # Matrix implementation
+    _require_samples(data, corrected ? 2 : 1)
+    
     N = size(data, 2)
-    # Are there enough entry points?
-    N > (corrected ? 1 : 0) ||
-        throw(ArgumentError("Not enough samples per channel to compute variance."))
     denominator = corrected ? N - 1 : N
     sum((data .- mean(data)).^2; dims=2) ./ denominator
 end # ℝᵈˣ¹
 
-s²(input::Union{Vector{<:Real}, Matrix{<:Real}}; corrected::Bool=true) = # Mathematial notation
-    var(input; corrected)
+const s² = var # Mathematical notation
 
 """
     std(input; corrected)
@@ -118,28 +207,34 @@ s²(input::Union{Vector{<:Real}, Matrix{<:Real}}; corrected::Bool=true) = # Math
 Compute the standard deviation.
 
 ```math
-s(x) = \\sqrt{\\frac{1}{N-1}\\sum_{n=1}^{N}\\left(x-\\bar{x}\\right)^2}, 
-    \\quad\\text{where}\\quad
-        \\bar{x} =\\frac{1}{N}\\sum_{n=1}^{N} x_{n}.
+s(x) = \\sqrt{\\operatorname{var}(x;\\mathrm{corrected})}.
 ```
 
-The implementation takes the square root of `var(input)`.
+The implementation applies the square root elementwise of `var(input; corrected)`.
+
+Source:
+- `standard deviation`: [1, §4.6.2, p. 201]
+
+See also: [`var`](@ref)
 """
 std(input::Union{Vector{<:Real}, Matrix{<:Real}}; corrected::Bool=true) = 
     sqrt.(var(input; corrected)) 
 
-s(input::Union{Vector{<:Real}, Matrix{<:Real}}; corrected::Bool=true) = 
-    std(input; corrected)
+const s = std # Mathematical notation
 
 """
     peak_amplitude(input)
 
 Shows the biggest peak of the input.
 """
-peak_amplitude(signal::Vector{<:Real}) = # Vector implementation
-    maximum(abs, signal) # ℝ
-peak_amplitude(data::Matrix{<:Real}) =  # Matrix implementation
-    maximum(abs, data; dims=2) # ℝᵈˣ¹
+function peak_amplitude(signal::Vector{<:Real}) # Vector implementation
+    _require_samples(signal, 1)
+    maximum(abs, signal)
+end # ℝ
+function peak_amplitude(data::Matrix{<:Real})  # Matrix implementation
+    _require_samples(data, 1)
+    maximum(abs, data; dims=2)
+end # ℝᵈˣ¹
 
 """
     peak_to_peak(input)
@@ -150,21 +245,6 @@ peak_to_peak(signal::Vector{<:Real}) = # Vector implementation
     maximum(signal) - minimum(signal) # ℝ
 peak_to_peak(data::Matrix{<:Real}) = # Matrix implementation
     maximum(data; dims=2) .- minimum(data; dims=2) # ℝᵈˣ¹
-
-"""
-    rms(input)
-
-Computes the effective magnitude of the signal - the root mean square.
-
-```math
-\\mathrm{RMS} = \\sqrt{\\frac{1}{N}\\sum_{n=1}^{N}\\left|x_n\\right|^2}
-```
-"""
-rms(signal::Vector{<:Real}) = # Vector implementation
-    sqrt(sum(abs2, signal) / length(signal)) # ℝ
-
-rms(data::Matrix{<:Real}) = # Matrix implementation
-    sqrt.(sum(abs2, data; dims=2) ./ size(data, 2)) # ℝᵈˣ¹
 
 """
     energy(input)
@@ -188,15 +268,21 @@ the continuous-time energy can be approximated by:
 ```math
 E_x \\approx \\Delta t \\sum_{n=1}^{N}\\left|x\\left[n]\\right]\\right|^2.
 ```
+
+Source:
+- `Energy`: [1, §5.7, eq. (5.46), p. 302]
 """
-energy(data::Vector{<:Real}) = # Vector implementation
-    sum(abs2, data) # ℝ
+function energy(signal::Vector{<:Real}) # Vector implementation
+    _require_samples(signal, 1)
+    sum(abs2, signal) 
+end # ℝ
 
-energy(data::Matrix{<:Real}) = # Matrix implementation
-    sum(abs2, data; dims=2) # ℝᵈˣ¹
+function energy(data::Matrix{<:Real}) # Matrix implementation
+    _require_samples(data, 1)
+    sum(abs2, data; dims=2)
+end # ℝᵈˣ¹
 
-E(input::Union{Vector{<:Real}, Matrix{<:Real}}) = # Mathematical notation
-    energy(input) 
+const E = energy # Mathematical notation
 
 """
     avg_power(input)
@@ -206,23 +292,49 @@ Compute the average power of finite discrete-time data.
 
 ```math
 P_x = 
-    \\lim_{M \\to \\infty} \\frac{1}{2M+1} \\sum_{n=-M}^{M}\\left| x\\left[n \\right]\\right|^{2}
+    \\lim_{M \\to \\infty} 
+        \\frac{1}{2M+1} \\sum_{n=-M}^{M}\\left| x\\left[n \\right]\\right|^{2}
 ```
 
 For a vector of 𝙽 samples:
 ```math
-\\hat{P}(x) = \\frac{1}{N}\\sum_{n=1}^{N}\\left|x\\left[n\\right]\\right|^{2}
+\\hat{P}(x) = \\frac{E(x)}{N} = \\frac{1}{N}\\sum_{n=1}^{N}\\left|x\\left[n\\right]\\right|^{2}
 ```
 For a `channels × samples` matrix, return one average power per channel.
+
+Source:
+- `average power`:  [1, §5.7, eq. (5.47), p. 302]
 """
-avg_power(signal::Vector{<:Real}) = # Vector implementation
-    E(signal) / length(signal) # ℝ
+function avg_power(signal::Vector{<:Real}) # Vector implementation
+    _require_samples(signal, 1)
+    E(signal) / length(signal)
+end # ℝ
 
-avg_power(data::Matrix{<:Real}) = # Matrix implementation
-    E(data) ./ size(data, 2) # ℝᵈˣ¹
+function avg_power(data::Matrix{<:Real}) # Matrix implementation
+    _require_samples(data, 1)
+    E(data) ./ size(data, 2) 
+end # ℝᵈˣ¹
 
-P̂(input::Union{Vector{<:Real}, Matrix{<:Real}}) = # Mathematical notation
-    avg_power(input)
+const P̂ = avg_power # Mathematical notation
+
+"""
+    rms(input)
+
+Computes the effective magnitude of the signal - the root mean square.
+
+```math
+\\mathrm{RMS}(x) = \\sqrt{\\frac{1}{N}\\sum_{n=1}^{N}\\left|x_n\\right|^2} = \\sqrt{\\hat{P}(x)}
+```
+"""
+function rms(signal::Vector{<:Real}) # Vector implementation
+    _require_samples(signal, 1)
+    sqrt(sum(abs2, signal) / length(signal))
+end # ℝ
+
+function rms(data::Matrix{<:Real}) # Matrix implementation
+    _require_samples(data, 1)
+    sqrt.(sum(abs2, data; dims=2) ./ size(data, 2)) 
+end# ℝᵈˣ¹
 
 """
     snr(input, noise)
@@ -234,20 +346,22 @@ Returns the signal-to-noise power ratio.
 ```
 """
 function snr(signal::Vector{<:Real}, noise::Vector{<:Real}) # Vector implementation
+    _require_samples(signal, 1)
     length(signal) == length(noise) || 
         throw(DimensionMismatch(
             "Signal and noise must have the same length; got $(length(signal)) and $(length(noise)).")
         )
-    P̂(signal) / P̂(noise) # ℝ
-end
+    P̂(signal) / P̂(noise)
+end # ℝ
 
 function snr(data::Matrix{<:Real}, noise::Matrix{<:Real}) # Matrix implementation
+    _require_samples(data, 1)
     size(data) == size(noise) ||
         throw(DimensionMismatch(
             "Signal and noise must have the same size; got $(size(data)) and $(size(noise)).")
         )
-    P̂(data) ./ P̂(noise) # ℝᵈˣ¹
-end
+    P̂(data) ./ P̂(noise)
+end# ℝᵈˣ¹
 
 """
     snr_db(input, noise)
@@ -260,3 +374,231 @@ Returns the signal-to-noise ratio in decibels.
 ```
 """
 snr_db(signal, noise) = 10 .* log10.(snr(signal, noise))
+
+
+"""
+    covariance(data; corrected)
+
+Compute the covariance matrix of multichannel data.
+
+```math
+\\mathbf{C}(\\mathbf{X}) = \\left\\{
+    \\begin{matrix}
+        \\frac{1}{N-1}\\tilde{\\mathbf{X}}\\tilde{\\mathbf{X}}^{\\top}
+            & \\mathrm{corrected = true}, \\\\
+        \\frac{1}{N}\\tilde{\\mathbf{X}}\\tilde{\\mathbf{X}}^{\\top}
+            & \\mathrm{corrected = false}.
+    \\end{matrix}
+    \\right.
+```
+where ``\\tilde{\\mathbf{X}}`` denotes the centered data. 
+
+For a matrix shaped `channels × samples`, return a `channels × channels` covariance matrix.
+
+The keyword `corrected` follows the same normalization convention as [`var`](@ref).
+
+Source:
+- `covariance`: [1, §4.6.3, eq. (4.22), p.202]
+
+See also: [`var`](@ref).
+"""
+function covariance(data::Matrix{<:Real}; corrected::Bool=true)
+    _require_samples(data, corrected ? 2 : 1)
+    
+    N = size(data, 2)
+    
+    μ = mean(data)
+    X̂ = data .- μ
+
+    denominator = corrected ? N-1 : N
+    
+    X̂ * X̂' / denominator
+end # ℝᵈˣᵈ
+
+const cov = covariance
+
+"""
+    lagged_cov(input, lag)
+
+Compute covariance across time.
+
+```math
+K = \\frac{1}{N-\\tau}\\sum_{t=1}^{N-\\tau}
+    \\left(x_{t+\\tau} -\\bar{x}\\right)\\left(x_{t} -\\bar{x}\\right)^T
+```
+
+For a vector, return a scalar.
+For a matrix shaped `channels` x `samples`, return a `channles × channel`
+lagged covariance matrix.
+
+Source:
+- `covariance function`: [1, §4.12, p.228]
+- `covariance matrix`: [1, §4.6.3, Eq. (4.22), p.202]
+"""
+function lagged_cov(signal::Vector{<:Real}, lag::Integer) # Vector implementation
+    _require_samples(signal, 1)
+    N = length(signal)
+
+    0 <= lag < N ||
+    throw(ArgumentError("Lag must be nonnegative and smaller than $N."))
+    
+    lag == 0 &&
+        return var(signal; corrected=false)
+    
+    x̂ = signal .- mean(signal)
+
+    sum(x̂[(lag + 1):N] .* x̂[1:(N-lag)]) / (N-lag)
+end # ℝ
+
+function lagged_cov(data::Matrix{<:Real}, lag::Integer) # Matrix implementation
+    _require_samples(data, 1)
+    N = size(data, 2)
+
+    0 <= lag < N ||
+        throw(ArgumentError("Lag must be nonnegative and smaller than $N."))
+    
+    # Return covariance matrix, if lag is 0
+    lag == 0 &&
+        return covariance(data; corrected=false)
+
+    X̂ = data .- mean(data)
+
+    future = @view X̂[:, (lag + 1): N]
+    past = @view X̂[:, 1:(N - lag)]
+
+    future * past' / (N - lag)
+end # ℝᵈˣ¹
+
+"""
+    correlation(data)
+        cor(data)
+```math
+R_{ij} = \\frac{C_{ij}}{\\sigma_i\\sigma_j}
+```
+
+where ``C_{ij}`` denotes the covariance between channels ``i`` and ``j``, 
+and ``\\sigma_i`` and ``\\sigma_j`` denote their respective standard deviations.
+
+For a matrix shaped `channels × samples`, return a `channels × channels` correlation matrix.
+
+Undefined for channels with zero variance, σ=0.
+
+Source:
+- `correlation coefficient`: [1, §3.7, eq. (55), p.131]
+
+See also: [`covariance`(@ref)], [`std`](@ref).
+"""
+function correlation(data::Matrix{<:Real})
+    # `_requires_samples()` already in `covariance(data)`
+    C = covariance(data)
+    σ = sqrt.(diag(C)) #std(data)
+
+    any(iszero, σ) &&
+        throw(ArgumentError("Correlation is undefined for constant signals."))
+
+    C ./ (σ * σ')
+end # ℝᵈˣᵈ
+
+const cor = correlation
+
+"""
+    autocov()
+
+
+"""
+function autocov()
+
+end
+
+"""
+
+"""
+function autocor()
+
+end
+
+"""
+
+"""
+function crosscor()
+
+
+end
+
+"""
+    kurtosis(data)
+Calculate the skewness, which measures the lack of symmetry in the pdf.
+
+```math
+\\alpha_4 = \\frac{ \\mu_4 }{\\mu_2^2}.
+```
+
+For a vector, return a scalar.
+For a matrix shaped `channels` x `samples`, return one mean per channel
+    as a `channels × 1` matrix.
+
+Source:
+- `kurtosis`: [2, §2.5, p.79, ex. 2.28]
+
+See also: [`central_moment`](@ref)
+"""
+function kurtosis(input::Union{Vector{<:Real}, Matrix{<:Real}})
+    # `_requires_samples()` outsourced in `central_moment()`
+    μ₂ = central_moment(input, 2)
+    any(iszero, μ₂) &&
+        throw(DomainError(μ₂, "Kurtosis requires nonzero variance."))
+    
+    μ₄ = central_moment(input, 4)
+    
+    μ₄ ./ (μ₂).^2
+end
+
+"""
+    skewness(data)
+
+Calculate the skewness, which measures the lack of symmetry in the pdf.
+
+```math
+\\alpha_3 = \\frac{ \\mu_3 }{\\sqrt{\\mu_2^3}}.
+```
+
+For a vector, return a scalar.
+For a matrix shaped `channels` x `samples`, return one mean per channel
+    as a `channels × 1` matrix.
+
+Source:
+- `skewness`: [2, §2.5, p.79, ex. 2.28]
+
+See also: [`central_moment`](@ref)
+"""
+function skewness(input::Union{Vector{<:Real}, Matrix{<:Real}})
+    # `_requires_samples()` outsourced in `central_moment()`
+    μ₂ = central_moment(input, 2)
+    any(iszero, μ₂) &&
+        throw(DomainError(μ₂, "Skewness requires nonzero variance."))
+    μ₃ = central_moment(input, 3)
+
+    
+    μ₃ ./ (μ₂).^(3 / 2)
+end # Vector: ℝ and Matrix: ℝᵈˣ¹
+
+"""
+
+"""
+function negentropy()
+
+end
+
+"""
+
+"""
+function entropy()
+
+end
+
+"""
+
+"""
+function mutual_information()
+    
+end
