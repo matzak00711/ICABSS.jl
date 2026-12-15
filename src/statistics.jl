@@ -249,9 +249,9 @@ end # ℝᵈˣ¹
 Shows the total dynamic swing - the distance between the lowest and highest value.
 """
 peak_to_peak(signal::Vector{<:Real}) = # Vector implementation
-    maximum(signal) - minimum(signal) # ℝ
+    float(maximum(signal)) - float(minimum(signal)) # ℝ; float avoids integer overflow
 peak_to_peak(data::Matrix{<:Real}) = # Matrix implementation
-    maximum(data; dims=2) .- minimum(data; dims=2) # ℝᵈˣ¹
+    float.(maximum(data; dims=2)) .- float.(minimum(data; dims=2)) # ℝᵈˣ¹
 
 """
     energy(input)
@@ -351,6 +351,10 @@ Returns the signal-to-noise power ratio.
 ```math
 \\mathrm{SNR} = \\frac{\\hat{P}_{\\mathrm{signal}}}{\\hat{P}_{\\mathrm{noise}}}
 ```
+
+Throws a `DimensionMismatch` if the shapes differ.
+Throws `ArgumentError` for empty inputs.
+Throws `DomainError` if the noise power is zero.
 """
 function snr(signal::Vector{<:Real}, noise::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
