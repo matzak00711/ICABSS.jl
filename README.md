@@ -7,7 +7,8 @@
 
 ## About the project
 
-
+This project aims to implement an open-source Julia package that recovers individual sound
+sources from mixtures (x = As), the so-called cocktail party problem (for example recovering individual voices from a mixed audio). The goal is to provide 2 algorithms for solving the problem: FastICA and SOBI using a common interface. We also implement signal generation and general data preparation as well as the actual source separation and benchmarking.
 
 ## Repo structure
 

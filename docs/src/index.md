@@ -13,6 +13,18 @@ To install it, you can do the following:
 
 More details on how to install eSpeak are here: https://github.com/espeak-ng/espeak-ng/blob/master/docs/guide.md
 
+### starting point and trouble shooting
+
+Start your Julia environment from the project root `ICABSS.jl/` using 
+```
+julia --project=.
+```
+
+You might need to resolve and instantiate the project to update ypur Manifest.toml:
+```
+julia --project=. -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'
+```
+
 <!-- AI Generated — Start (Claude Code, claude-opus-5-5) -->
 The steps below build on each other: run them in order in one Julia session.
 
@@ -23,7 +35,14 @@ using ICABSS
 using Random
 
 rng = MersenneTwister(42)
-S = generate_speech_like_sources(2, 32_000; sample_rate=16_000, rng=rng)  # (sources, samples)
+S = generate_speech_like_sources(
+    2, # n_sources
+    48_000; # n_samples (more samples = longer audio)
+    sample_rate=16_000, 
+    rng=rng,
+    texts=["Wow, I love these generated voices.",
+           "I think using Hello World is boring."],
+)  # (sources, samples)
 ```
 
 Other source types: `generate_iid_sources(2, 32_000; rng=rng)` and
@@ -60,10 +79,16 @@ using ICABSS: rms, peak_amplitude
 rms(audio_data)             # one value per channel
 peak_amplitude(audio_data)
 ```
-
+<!-- AI Generated — End (Claude Code, claude-opus-5-5) -->
 ### Running tests
 
+in Julia:
+```Julia
+using Pkg
+Pkg.test()
+```
+
+from outside of Julia:
 ```bash
 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
-<!-- AI Generated — End (Claude Code, claude-opus-5-5) -->
