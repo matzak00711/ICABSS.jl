@@ -16,4 +16,7 @@ include("statistics.jl")
 include("mixing.jl")
 export mix_signals
 
+include("preprocessing.jl")
+export centering, whitening
+
 end
