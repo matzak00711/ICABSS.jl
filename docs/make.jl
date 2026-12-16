@@ -20,6 +20,7 @@ makedocs(;
         "Mixing" => "mixing.md",
         "Statistics" => "statistics.md",
         # AI Generated — End (Claude Code, claude-opus-5-5)
+        "API Reference" => "api.md",
     ],
 )
 
