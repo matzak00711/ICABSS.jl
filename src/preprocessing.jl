@@ -34,8 +34,8 @@ julia> centering([1.0, 2.0, 3.0])
 
 julia> centering([1.0 2.0 3.0; -1.0 2.0 5.0])
 2×3 Matrix{Float64}:
-  -1.0 0.0 1.0
-  -3.0 0.0 3.0
+ -1.0  0.0  1.0
+ -3.0  0.0  3.0
 ```
 """
 centering(input::Union{Vector{<:Real}, Matrix{<:Real}}) = # Universal implementation
