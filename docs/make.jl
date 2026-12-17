@@ -1,4 +1,4 @@
-hyusing ICABSS
+using ICABSS
 using Documenter
 
 DocMeta.setdocmeta!(ICABSS, :DocTestSetup, :(using ICABSS); recursive=true)
