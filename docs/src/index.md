@@ -80,6 +80,18 @@ rms(audio_data)             # one value per channel
 peak_amplitude(audio_data)
 ```
 <!-- AI Generated — End (Claude Code, claude-opus-5-5) -->
+
+<!-- AI Generated — Start (Codex, GPT-6.2 Sol) -->
+### Preprocessing
+
+```julia
+centered = centering(audio_data)    # Subtract each channel's mean
+Z, V = whitening(audio_data)       # Whitened samples and whitening matrix
+```
+
+Whitening centers the input internally. See [Preprocessing](preprocessing.md) for options.
+<!-- AI Generated — End (Codex, GPT-6.2 Sol) -->
+
 ### Running tests
 
 in Julia:
