@@ -5,14 +5,32 @@
 [![Build Status](https://github.com/matzak00711/ICABSS.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/matzak00711/ICABSS.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Coverage](https://codecov.io/gh/matzak00711/ICABSS.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/matzak00711/ICABSS.jl)
 
-## Getting startet: prerequisites
+## About the project
 
-You need to install the open source speech synthesizer eSpeak NG available for Linux and Windows. The Repository is available here: https://github.com/espeak-ng/espeak-ng. 
-To install it, you can do the follwing:
-- Linux (Debian-like distributions): `sudo apt-get install espeak-ng`
-- Windows: 
-    1. open (https://github.com/espeak-ng/espeak-ng/releases) and click on Latest release and then appropriate *.msi file, e.g. espeak-ng-20191129-b702b03-x64.msi
-    2. Execute downloaded installer package.
+This project aims to implement an open-source Julia package that recovers individual sound
+sources from mixtures (x = As), the so-called cocktail party problem (for example recovering individual voices from a mixed audio). The goal is to provide 2 algorithms for solving the problem: FastICA and SOBI using a common interface. We also implement signal generation and general data preparation as well as the actual source separation and benchmarking.
 
-More details on how to install eSpeak are here: https://github.com/espeak-ng/espeak-ng/blob/master/docs/guide.md
+## Repo structure
 
+```
+ICABSS.jl/
+├── src/
+│   ├── ICABSS.jl          # Main module: includes the source files and exports the public API
+│   ├── audio.jl           # Reading and writing WAV files (load_audio, save_audio)
+│   ├── signals.jl         # Synthetic source generation: speech-like (eSpeak NG), i.i.d.
+│   │                      #   and temporally correlated (AR) sources
+│   ├── mixing.jl          # Linear instantaneous mixing of sources (mix_signals)
+│   ├── statistics.jl      # Signal statistics: mean, var, std, peak amplitude,
+│   │                      #   peak-to-peak, RMS
+│   └── preprocessing.jl   # Preprocessing steps for ICA (in progress)
+├── test/                  # Contains test files
+├── docs/                  # Documentation of the project (one each for julia file)
+├── .github/               # Contains CI for checks when creating PRs
+├── Project.toml           # Package metadata and dependencies
+├── AGENTS.md              # Rules for marking AI-generated code
+├── LICENSE
+└── README.md
+```
+
+## Getting started
+See the [documentation](docs/src/index.md).
