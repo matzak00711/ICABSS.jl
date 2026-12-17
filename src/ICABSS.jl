@@ -23,4 +23,7 @@ export kurtosis, skewness
 include("mixing.jl")
 export mix_signals
 
+include("preprocessing.jl")
+export centering, whitening
+
 end
