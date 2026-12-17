@@ -15,6 +15,7 @@ makedocs(;
     pages=[
         "Home" => "index.md",
         "Preprocessing" => "preprocessing.md"
+        "Statistics" => "statistics.md",
     ],
 )
 

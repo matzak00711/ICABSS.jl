@@ -1,4 +1,4 @@
-# This module implements basic signal statistics.
+# This module implements functions for basic signal statistics.
 #
 # Functions:
 #   Mean:                       `mean(input)`
@@ -14,7 +14,7 @@
 #   Signal-to-noise ratio:      `snr(input, noise)`
 #   Signal-to-noise ratio (dB): `snr_db(input, noise)`
 #   Covariance                  `covariance(data)`
-#   Logged Covariance           ``
+#   Logged Covariance           `lagged_cov(input)`
 #   Correlation                 `correlation(data; corrected)`
 #   Autocov                     ``
 #   Autocorr                    ``
@@ -55,6 +55,9 @@
 #   [2]                 `Statistical Inference`
 #               by George Casella and Roger L. Berger
 #                       2nd ed. (Duxbury, 2002)
+
+using LinearAlgebra
+
 """
     _require_samples(input) 
 
@@ -105,6 +108,19 @@ For a matrix shaped `channels` x `samples`, return one mean per channel
 Source:
 - `mean`:   [1, §4.1, p.183]
 - `expectation`:   [1, §4.1-4.2, pp. 183-186]
+
+# Examples
+```jldoctest
+julia> using ICABSS: mean;
+
+julia> mean([0.0, 1.0, 2.0])
+1.0
+
+julia> mean([0.0  1.0  2.0; -1.0  -2.0 -3.0])
+2×1 Matrix{Float64}:
+  1.0
+ -2.0
+```
 """
 function mean(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
@@ -118,6 +134,52 @@ end # ℝᵈˣ¹
 
 const μ = mean # Mathematical Notation
 const 𝔼 = mean # Expectancy
+
+"""
+    moment(input)
+
+Compute the empirical k-th moment.
+```math
+\\hat{m}_k = \\frac{1}{N}\\sum_{n=1}^{N}\\left(x_n\\right)^k.
+```
+
+The theoretical moment is defined by 
+```math
+m = \\mathbb{E}\\left[\\mathbf{X}^k\\right]
+```
+
+For a vector, return a scalar.
+For a `channels × samples` matrix, reutrn one moment per channel
+as a `channels × 1` matrix.
+
+Source:
+- `k-th moment`: [1, §4.3, p.189]
+
+# Examples
+```jldoctest
+julia> using ICABSS: moment, mean;
+
+julia> moment([0.0, 1.0, 2.0], 1) ≈ mean([0.0, 1.0, 2.0])
+true
+
+julia> moment([0.0, 1.0, 2.0], 3)
+3.0
+
+julia> moment([0.0  1.0  2.0; -1.0  -2.0 -3.0], 3)
+2×1 Matrix{Float64}:
+   3.0
+ -12.0
+```
+"""
+function moment(
+    input::Union{Vector{<:Real}, Matrix{<:Real}},
+    k::Integer
+)
+    _require_samples(input, 1)
+    k >= 0 ||
+        throw(ArgumentError("Moment order must be nonnegative."))    
+    mean(input .^ k)
+end # Vector: ℝ and Matrix: ℝᵈˣ¹
 
 """
     central_moment(input)
@@ -141,16 +203,34 @@ For a matrix shaped `channels` x `samples`, return one mean per channel
 Source:
 - `k-th central moment`:    [2, §2.3, def. 2.3.1]
 
-See also: [`mean`](@ref)
+See also: [`mean`](@ref), [`moment`](@ref)
+
+# Examples
+```jldoctest
+julia> using ICABSS: central_moment, mean;
+
+julia> central_moment([0.0, 1.0, 2.0], 3)
+0.0
+
+julia> central_moment([0.0, 0.0, 3.0], 3) ≈ 2.0
+true
+
+julia> central_moment([0.0  0.0  3.0; -1.0  -1.0  -4.0], 3)
+2×1 Matrix{Float64}:
+  2.0
+ -2.0
+```
 """
 function central_moment(
     input::Union{Vector{<:Real}, Matrix{<:Real}}, 
     k::Integer
-) # Vector implementation
+) # Universal implementation
+    # `_requires_samples()` outsourced in `moment()`
     k >= 0 ||
         throw(ArgumentError("Moment order must be nonnegative."))
+
     x̄ = mean(input)
-    mean((input .- x̄).^k)
+    moment(input .- x̄, k)
 end # Vector: ℝ and Matrix: ℝᵈˣ¹
 
 const μₖ = central_moment # Mathematical notation
@@ -188,6 +268,25 @@ Source:
 - `Bessel's correction`: [2, §5.2, Theorem 5.2.6, pp. 213-214]
 
 See also: [`mean`](@ref)
+
+# Examples
+```jldoctest
+julia> using ICABSS: var;
+
+julia> var([1.0, 2.0, 3.0])
+1.0
+
+julia> var([2.0, 3.0, 4.0]; corrected=false) ≈ 2/3
+true
+
+julia> var([1.0 2.0 3.0; 2.0  4.0  6.0])
+2×1 Matrix{Float64}:
+ 1.0
+ 4.0
+
+julia> var([1.0 2.0 3.0; 2.0  4.0  6.0]; corrected=false) ≈ [2/3; 8/3;;]
+true
+```
 """
 function var(signal::Vector{<:Real}; corrected::Bool=true) # Vector implementation
     _require_samples(signal, corrected ? 2 : 1)
@@ -223,6 +322,25 @@ Source:
 - `standard deviation`: [1, §4.6.2, p. 201]
 
 See also: [`var`](@ref)
+
+# Examples
+```jldoctest
+julia> using ICABSS: std;
+
+julia> std([1.0, 2.0, 3.0])
+1.0
+
+julia> std([2.0, 3.0, 4.0]; corrected=false) ≈ sqrt(2/3)
+true
+
+julia> std([1.0 2.0 3.0; 2.0  4.0  6.0])
+2×1 Matrix{Float64}:
+ 1.0
+ 2.0
+
+julia> std([1.0 2.0 3.0; 2.0  4.0  6.0]; corrected=false) ≈ sqrt.([2/3; 8/3;;])
+true
+```
 """
 std(input::Union{Vector{<:Real}, Matrix{<:Real}}; corrected::Bool=true) = 
     sqrt.(var(input; corrected)) 
@@ -233,11 +351,25 @@ const s = std # Mathematical notation
     peak_amplitude(input)
 
 Shows the biggest peak of the input.
+
+# Examples
+```jldoctest
+julia> using ICABSS: peak_amplitude;
+
+julia> peak_amplitude([-10.0, 10.0, 10.01])
+10.01
+
+julia> peak_amplitude([-10.0  10.0  10.01; 1.0  2.0  50.0])
+2×1 Matrix{Float64}:
+ 10.01
+ 50.0
+```
 """
 function peak_amplitude(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
     maximum(abs, float.(signal))
 end # ℝ
+
 function peak_amplitude(data::Matrix{<:Real})  # Matrix implementation
     _require_samples(data, 1)
     maximum(abs, float.(data); dims=2)
@@ -247,9 +379,23 @@ end # ℝᵈˣ¹
     peak_to_peak(input)
 
 Shows the total dynamic swing - the distance between the lowest and highest value.
+
+# Examples
+```jldoctest
+julia> using ICABSS: peak_to_peak;
+
+julia> peak_to_peak([-10.0, 10.0, 10.0])
+20.0
+
+julia> peak_to_peak([-10.0  10.0  10.0; 1.0  2.0  50.0])
+2×1 Matrix{Float64}:
+ 20.0
+ 49.0
+```
 """
 peak_to_peak(signal::Vector{<:Real}) = # Vector implementation
     maximum(float.(signal)) - minimum(float.(signal)) # ℝ; float avoids integer overflow
+
 peak_to_peak(data::Matrix{<:Real}) = # Matrix implementation
     maximum(float.(data); dims=2) .- minimum(float.(data); dims=2) # ℝᵈˣ¹
 
@@ -278,6 +424,19 @@ E_x \\approx \\Delta t \\sum_{n=1}^{N}\\left|x\\left[n]\\right]\\right|^2.
 
 Source:
 - `Energy`: [1, §5.7, eq. (5.46), p. 302]
+
+# Examples
+```jldoctest
+julia> using ICABSS: energy;
+
+julia> energy([0.0, 1.0, 2.0])
+5.0
+
+julia> energy([0.0  1.0  2.0; -1.0  -2.0 -3.0])
+2×1 Matrix{Float64}:
+  5.0
+ 14.0
+```
 """
 function energy(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
@@ -311,6 +470,19 @@ For a `channels × samples` matrix, return one average power per channel.
 
 Source:
 - `average power`:  [1, §5.7, eq. (5.47), p. 302]
+
+# Examples
+```jldoctest
+julia> using ICABSS: avg_power;
+
+julia> avg_power([0.0, 1.0, 2.0, 0.0, 0.0])
+1.0
+
+julia> avg_power([0.0  1.0  2.0  3.0; 1.0  1.0  1.0  1.0])
+2×1 Matrix{Float64}:
+ 3.5
+ 1.0
+```
 """
 function avg_power(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
@@ -332,6 +504,19 @@ Computes the effective magnitude of the signal - the root mean square.
 ```math
 \\mathrm{RMS}(x) = \\sqrt{\\frac{1}{N}\\sum_{n=1}^{N}\\left|x_n\\right|^2} = \\sqrt{\\hat{P}(x)}
 ```
+
+# Examples
+```jldoctest
+julia> using ICABSS: rms;
+
+julia> rms([3.0, -3.0])
+3.0
+
+julia> rms([3.0  -3.0; 1.0 -1.0])
+2×1 Matrix{Float64}:
+ 3.0
+ 1.0
+```
 """
 function rms(signal::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
@@ -342,7 +527,7 @@ function rms(data::Matrix{<:Real}) # Matrix implementation
     _require_samples(data, 1)
     sqrt.(avg_power(data)) 
 end# ℝᵈˣ¹
-
+# Examples
 """
     snr(input, noise)
 
@@ -355,6 +540,24 @@ Returns the signal-to-noise power ratio.
 Throws a `DimensionMismatch` if the shapes differ.
 Throws `ArgumentError` for empty inputs.
 Throws `DomainError` if the noise power is zero.
+
+# Examples
+
+AI Generated (Codex, gpt-6.2-sol)
+
+```jldoctest
+julia> using ICABSS: snr;
+
+julia> snr([1.0, 1.0, 2.0], [1.0, 0.0, 1.0]) ≈ 3.0
+true
+
+julia> snr([2.0, 2.0, 2.0], [1.0, 1.0, 1.0])
+4.0
+
+julia> snr([1.0 1.0 2.0; 2.0 2.0 4.0],
+           [1.0 0.0 1.0; 1.0 0.0 1.0]) ≈ [3.0; 12.0;;]
+true
+```
 """
 function snr(signal::Vector{<:Real}, noise::Vector{<:Real}) # Vector implementation
     _require_samples(signal, 1)
@@ -399,6 +602,24 @@ Returns the signal-to-noise ratio in decibels.
 \\mathrm{SNR}_{\\mathrm{dB}} = 
     10\\cdot\\log_{10}\\frac{\\hat{P}_{\\mathrm{signal}}}{\\hat{P}_{\\mathrm{noise}}}
 ```
+
+# Examples
+
+AI Generated (Codex, gpt-6.2-sol)
+
+```jldoctest
+julia> using ICABSS: snr_db;
+
+julia> snr_db([1.0, 1.0, 2.0], [1.0, 0.0, 1.0]) ≈ 4.771212547
+true
+
+julia> snr_db([1.0, 1.0, 1.0], [1.0, 1.0, 1.0])
+0.0
+
+julia> snr_db([1.0 1.0 2.0; 2.0 2.0 4.0],
+              [1.0 0.0 1.0; 1.0 0.0 1.0]) ≈ [4.771212547; 10.791812460;;]
+true
+```
 """
 snr_db(signal, noise) = 10 .* log10.(snr(signal, noise))
 
@@ -428,6 +649,22 @@ Source:
 - `covariance`: [1, §4.6.3, eq. (4.22), p.202]
 
 See also: [`var`](@ref).
+
+# Examples
+
+```jldoctest
+julia> using ICABSS: covariance;
+
+julia> covariance([1.0 3.0; 3.0 1.0])
+2×2 Matrix{Float64}:
+  2.0  -2.0
+ -2.0   2.0
+
+julia> covariance([1.0 3.0; 3.0 1.0]; corrected=false)
+2×2 Matrix{Float64}:
+  1.0  -1.0
+ -1.0   1.0
+```
 """
 function covariance(data::Matrix{<:Real}; corrected::Bool=true)
     _require_samples(data, corrected ? 2 : 1)
@@ -461,6 +698,22 @@ lagged covariance matrix.
 Source:
 - `covariance function`: [1, §4.12, p.228]
 - `covariance matrix`: [1, §4.6.3, Eq. (4.22), p.202]
+
+# Examples
+
+AI Generated (Codex, gpt-6.2-sol)
+
+```jldoctest
+julia> using ICABSS: lagged_cov;
+
+julia> lagged_cov([1.0, 2.0, 4.0, 5.0], 1) ≈ 1.0
+true
+
+julia> X = [1.0 2.0 4.0 5.0; 1.0 -1.0 -1.0 1.0];
+
+julia> lagged_cov(X, 1) ≈ [1.0 -4/3; 4/3 -1/3]
+true
+```
 """
 function lagged_cov(signal::Vector{<:Real}, lag::Integer) # Vector implementation
     _require_samples(signal, 1)
@@ -514,6 +767,17 @@ Source:
 - `correlation coefficient`: [1, §3.7, eq. (55), p.131]
 
 See also: [`covariance`(@ref)], [`std`](@ref).
+
+# Examples
+
+```jldoctest
+julia> using ICABSS: correlation;
+
+julia> correlation([1.0 3.0; 3.0 1.0])
+2×2 Matrix{Float64}:
+  1.0  -1.0
+ -1.0   1.0
+```
 """
 function correlation(data::Matrix{<:Real})
     # `_requires_samples()` already in `covariance(data)`
@@ -567,10 +831,24 @@ For a matrix shaped `channels` x `samples`, return one mean per channel
 Source:
 - `kurtosis`: [2, §2.5, p.79, ex. 2.28]
 
-See also: [`central_moment`](@ref)
+See also: [`moment`](@ref), [`central_moment`](@ref)
+
+# Examples
+
+```jldoctest
+julia> using ICABSS: kurtosis;
+
+julia> kurtosis([0.0, 1.0, 2.0])
+1.5
+
+julia> kurtosis([0.0  0.0  3.0; -1.0  -1.0  -4.0])
+2×1 Matrix{Float64}:
+ 1.5
+ 1.5
+```
 """
 function kurtosis(input::Union{Vector{<:Real}, Matrix{<:Real}})
-    # `_requires_samples()` outsourced in `central_moment()`
+    # `_requires_samples()` outsourced in `moment()`
     μ₂ = central_moment(input, 2)
     any(iszero, μ₂) &&
         throw(DomainError(μ₂, "Kurtosis requires nonzero variance."))
@@ -596,10 +874,24 @@ For a matrix shaped `channels` x `samples`, return one mean per channel
 Source:
 - `skewness`: [2, §2.5, p.79, ex. 2.28]
 
-See also: [`central_moment`](@ref)
+See also: [`moment`](@ref), [`central_moment`](@ref)
+
+# Examples
+
+```jldoctest
+julia> using ICABSS: skewness;
+
+julia> skewness([0.0, 1.0, 2.0])
+0.0
+
+julia> skewness([2.0  1.0  0.0; -0.0  -1.0  -2.0])
+2×1 Matrix{Float64}:
+ 0.0
+ 0.0
+```
 """
 function skewness(input::Union{Vector{<:Real}, Matrix{<:Real}})
-    # `_requires_samples()` outsourced in `central_moment()`
+    # `_requires_samples()` outsourced in `moment()`
     μ₂ = central_moment(input, 2)
     any(iszero, μ₂) &&
         throw(DomainError(μ₂, "Skewness requires nonzero variance."))
@@ -613,14 +905,14 @@ end # Vector: ℝ and Matrix: ℝᵈˣ¹
 
 """
 function negentropy()
-
+    
 end
 
 """
 
 """
 function entropy()
-
+    
 end
 
 """
