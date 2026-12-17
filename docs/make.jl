@@ -1,4 +1,4 @@
-using ICABSS
+hyusing ICABSS
 using Documenter
 
 DocMeta.setdocmeta!(ICABSS, :DocTestSetup, :(using ICABSS); recursive=true)
@@ -21,6 +21,9 @@ makedocs(;
         "Statistics" => "statistics.md",
         # AI Generated — End (Claude Code, claude-opus-5-5)
         "API Reference" => "api.md",
+        "Preprocessing" => "preprocessing.md"
+
+        
     ],
 )
 
